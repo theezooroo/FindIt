@@ -20,19 +20,26 @@ FindIt is a secure, mobile-first MERN stack platform enabling students to report
 
 ## Architecture
 
+**Production Deployment:**
+- **Frontend (Vercel Hobby):** https://find-it-teal-ten.vercel.app (same-origin `/api/:path*` proxy rewrite in `frontend/vercel.json`)
+- **Backend (Render Free — Singapore):** https://findit-backend-6g0b.onrender.com (health check: `GET /api/health`)
+- **Database:** MongoDB Atlas Free (`findit` DB, restricted IP allowlisting)
+- **Email:** Brevo HTTPS transactional API (`EMAIL_PROVIDER=brevo`, bypassing blocked SMTP ports on Render Free)
+- **Images:** Cloudinary (direct signed browser uploads)
+
 ```mermaid
 flowchart LR
-  Browser["React 19 + Vite (Tailwind CSS v4)"]
-  API["Express 5 REST API (Local or Vercel Serverless)"]
+  Browser["React 19 + Vite (Vercel Hobby)"]
+  API["Express 5 REST API (Render Free - Singapore)"]
   DB["MongoDB Atlas (Mongoose 9)"]
   CLD["Cloudinary (Direct Signed Image Uploads)"]
-  SMTP["Gmail SMTP (Nodemailer)"]
+  EMAIL["Brevo HTTPS API / Local Gmail SMTP"]
 
-  Browser -->|"HTTPS JSON + Bearer JWT + HttpOnly Cookie"| API
+  Browser -->|"Same-origin /api/* HTTPS + Bearer JWT + HttpOnly Cookie"| API
   Browser -->|"Direct Signed Multipart Upload"| CLD
   API --> DB
   API -->|"Verify & Cleanup Assets"| CLD
-  API -->|"OTP & Password Recovery"| SMTP
+  API -->|"OTP & Password Recovery"| EMAIL
 ```
 
 ### Unified Private Messaging Workflow (v3)
@@ -158,6 +165,7 @@ Live OpenAPI v2 JSON (disabled in production unless `ENABLE_API_DOCS=true`): `GE
 - **Distributed rate limiting:** Uses the dedicated `ratelimitbuckets` collection in MongoDB Atlas (zero external Redis/Upstash dependency, keyed HMAC-SHA256 digests so no raw emails/IPs are stored, atomic fixed-window resets independent of async TTL timing, and fail-closed HTTP `503` when MongoDB is unavailable). Estimated M0 footprint: ~180–250 bytes/active bucket (well under 1 MB even at campus-scale peak).
 - `CLEANUP_CRON_SECRET`, restricted production Cloudinary key, and Chrome visual screenshots remain pending.
 - **Vercel Cron compatibility:** Vercel Cron always sends **`HTTP GET`** with `Authorization: Bearer <CRON_SECRET>`. `/api/internal/cleanup` now accepts **both `GET` and `POST`**, validating `CLEANUP_CRON_SECRET || CRON_SECRET` with timing-safe comparison (`401` on invalid/missing, `503` when unconfigured). Optional daily `backend/vercel.json` snippet: `"crons": [{ "path": "/api/internal/cleanup", "schedule": "0 3 * * *" }]` (Hobby plan runs daily, not hourly).
+- **Render Free cold-start handling:** The frontend Axios client ([api.js](frontend/src/services/api.js)) uses a `90000ms` timeout in production builds (`15000ms` in local development), preserves the `60000ms` direct Cloudinary upload timeout, never auto-retries `POST`/`PATCH`/`PUT`/`DELETE`, and sends no periodic keep-alive pings. Timeout (`ECONNABORTED`/`ETIMEDOUT`) and temporary gateway errors (`502`/`503`/`504`) in production display clear wake-up retry guidance. *Limitation:* Vercel's external `/api/:path*` proxy rewrite has its own upstream timeout, so cold starts longer than Vercel's proxy limit may still return a gateway error that resolves on the user's retry.
 - **Fail-fast production startup validation:** When `NODE_ENV=production`, `server.js` runs `validateProductionConfig()` **before** connecting to MongoDB or opening the HTTP port. It validates `MONGODB_URI`, distinct 32+ char `JWT_ACCESS_SECRET` and `OTP_HASH_SECRET`, exact `https://` `CLIENT_ORIGIN` and `FRONTEND_URL` (no wildcards/localhost/trailing slashes on CORS origins), explicit `EMAIL_PROVIDER` (`brevo` with `BREVO_API_KEY`, or `smtp`), Cloudinary credentials, and 16+ char `CLEANUP_CRON_SECRET` (`CRON_SECRET` fallback) — reporting only variable names and rules, never secret values.
 - **Express `trust proxy` hardening (Vercel → Render vs direct Render):** Production conservatively keeps `app.set('trust proxy', 1)` (never `true`, and not `2` blindly). With a direct request to Render, `trust proxy = 1` reads Render's rightmost appended client IP and ignores client-spoofed leftmost `X-Forwarded-For` values. Blindly setting `trust proxy = 2` while `<service>.onrender.com` remains publicly reachable allows attackers to bypass IP rate limits by hitting Render directly with rotated leftmost `X-Forwarded-For` headers. Safe free-tier path: inspect the real `X-Forwarded-For` chain on Render after deploying, and only add a second trusted hop if direct-to-Render requests are rejected or authenticated (e.g., via a verified shared proxy header). Until then, user-keyed limits and IP+email login limits remain active alongside `trust proxy = 1`.
 - **Safe migration script:** `backend/scripts/migrate_v2_messaging.mjs` supports `--dry-run` (default), `--apply`, `--drop-stale-indexes`, and `--rollback`. **Executed & verified on 2026-12-29** (backed up legacy `claims`, claim notifications, and stripped item fields into `archived_*` collections plus verified external JSON backup; dropped stale `items` indexes and replaced legacy `conversation_ttl_safety` TTL index with non-TTL `conversation_expires_at`). Original `claims` collection remains preserved intact until owner approves manual removal.

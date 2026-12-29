@@ -1,6 +1,10 @@
 import axios from 'axios';
 
 const baseURL = import.meta.env.VITE_API_BASE_URL || '/api';
+const isProduction = import.meta.env.PROD;
+
+// Render Free sleeps after 15 minutes idle and can take 30-60s to cold-start.
+export const API_REQUEST_TIMEOUT_MS = isProduction ? 90000 : 15000;
 
 // Access token lives strictly in JS memory — never localStorage or sessionStorage.
 let accessToken = null;
@@ -32,7 +36,7 @@ export function onAuthCleared(handler) {
 
 export const api = axios.create({
   baseURL,
-  timeout: 15000,
+  timeout: API_REQUEST_TIMEOUT_MS,
   withCredentials: true,
   headers: {
     'Content-Type': 'application/json',
@@ -121,13 +125,20 @@ export function getApiErrorMessage(error, fallback = 'Something went wrong. Plea
     return serverMessage.trim();
   }
 
-  if (error?.code === 'ECONNABORTED') {
-    return 'The request timed out. Please try again.';
+  if (error?.code === 'ECONNABORTED' || error?.code === 'ETIMEDOUT') {
+    return isProduction
+      ? 'The request took too long to respond. The backend may be waking up—please try again shortly.'
+      : 'The request timed out. Please try again.';
   }
 
   const status = error?.response?.status;
   if (error?.isAxiosError && !error?.response) {
     return 'Unable to reach the server. Please check your connection and try again.';
+  }
+  if (status === 502 || status === 503 || status === 504) {
+    return isProduction
+      ? 'The backend is temporarily unavailable or waking up. Please wait a moment and try again.'
+      : 'The server is temporarily unavailable. Please wait a moment and try again.';
   }
   if (status >= 500) {
     return 'The server encountered an unexpected error or is temporarily restarting. Please wait a moment and try again.';

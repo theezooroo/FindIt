@@ -1,7 +1,8 @@
 # FindIt — Development Progress
 
-**Current Branch:** `feature/item-management`  
+**Current Branch:** `main` (synced with `develop` and `feature/production-deployment` @ `c186b8b`)  
 **Remote:** `https://github.com/theezooroo/FindIt.git`  
+**Production URLs:** Frontend https://find-it-teal-ten.vercel.app (Vercel Hobby) · Backend https://findit-backend-6g0b.onrender.com (Render Free, Singapore)  
 **Last Updated:** 2026-12-29
 
 ## Phase Status
@@ -59,6 +60,7 @@
 - **Messages viewport & scrolling fix (2026-12-29):** Locked `/app/messages` inside `h-dvh overflow-hidden` in `AuthenticatedLayout.jsx` (with `visualViewport` tracking to adapt for mobile virtual keyboards while hiding bottom nav only when keyboard is open). Applied `h-full min-h-0 overflow-hidden` flex chain across `MessagesPage.jsx` so header, retention banner, and composer remain pinned while only the conversation list and message history scroll independently (`overscroll-contain`). Added auto-growing multiline textarea (44px–128px), smart near-bottom auto-scroll (never forces scroll when reading older messages), and `useLayoutEffect` scroll-position preservation when prepending older pages. Frontend-only; zero backend or DB changes.
 - **Brevo HTTPS email integration (2026-12-29):** Added zero-dependency Brevo v3 HTTPS transactional email support (`EMAIL_PROVIDER=brevo`, `BREVO_API_KEY`, native `fetch()` + 10s `AbortController` timeout) in `emailService.js` and `env.js`, preserving Gmail SMTP (`EMAIL_PROVIDER=smtp`) for local development. Classifies `429`/`402` quota, `401`/`403` auth, `5xx`, timeout, and network errors safely without exposing API keys or OTPs. Verified via mocked unit tests plus live manual OTP, email verification, login, and password reset tests.
 - **Production security hardening (2026-12-29):** Added `validateProductionConfig()` in `env.js` and wired it fail-fast in `server.js` **before** `connectDatabase()` / `app.listen()` when `NODE_ENV=production` (validates `PORT`, `MONGODB_URI`, distinct 32+ char `JWT_ACCESS_SECRET` & `OTP_HASH_SECRET`, exact `https://` `CLIENT_ORIGIN` & `FRONTEND_URL`, explicit `EMAIL_PROVIDER` + Brevo/SMTP credentials, Cloudinary credentials, and 16+ char `CLEANUP_CRON_SECRET`; never prints secret values). Reviewed `trust proxy` for both `Browser → Vercel → Render` and direct `Browser → Render`: preserved conservative `app.set('trust proxy', 1)` (documented why `true` and blind `2` allow leftmost `X-Forwarded-For` spoofing when Render is directly reachable), preserved `Secure`/`HttpOnly`/`SameSite=Lax` cookies, CSRF protection, and MongoDB-backed rate limiting. Added unit + Express proxy spoofing tests in `backend/tests/unit.test.js`.
+- **Render Free deployment & Vercel API proxy rewrite (2026-12-29):** Backend deployed to Render Free (Singapore) at `https://findit-backend-6g0b.onrender.com` — live `GET /api/health` verified HTTP `200` (`database.status: "connected"`, `rateLimiting: { store: "mongodb", status: "ready" }`). Added `/api/:path*` → `https://findit-backend-6g0b.onrender.com/api/:path*` rewrite before SPA catch-all in `frontend/vercel.json`, keeping `VITE_API_BASE_URL=/api` same-origin for `SameSite=Lax` refresh cookies. Implemented minimal cold-start handling in `frontend/src/services/api.js`: `90000ms` production timeout (`15000ms` dev), preserved `60000ms` Cloudinary upload timeout, zero mutation auto-retries, no keep-alive pings, and clear wake-up guidance for production timeouts and `502`/`503`/`504` responses.
 
 ## Pending Manual / External Items
 
