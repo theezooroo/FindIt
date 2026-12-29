@@ -3,10 +3,8 @@ import {
   AlertCircle,
   ArrowRight,
   CheckCircle2,
-  PackageCheck,
   Plus,
   RefreshCw,
-  SearchX,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import ItemCard from '../components/ItemCard.jsx';
@@ -52,13 +50,8 @@ export default function AppHomePage() {
     return () => controller.abort();
   }, [loadSummary]);
 
-  const counts = summary?.counts || {
-    campusOpenLost: 0,
-    campusOpenFound: 0,
-  };
-
   return (
-    <div className="space-y-6">
+    <div className="space-y-5 sm:space-y-6">
       {/* 1. Welcome section */}
       <section className="space-y-1">
         <h1 className="text-2xl font-bold tracking-tight text-text-primary sm:text-3xl">
@@ -99,88 +92,43 @@ export default function AppHomePage() {
         </div>
       )}
 
-      {/* 2. Prominent quick action cards */}
-      <section aria-label="Quick actions" className="grid gap-4 sm:grid-cols-2">
+      {/* 2. Compact equal-sized quick action cards (side-by-side on mobile & desktop) */}
+      <section aria-label="Quick actions" className="grid grid-cols-2 gap-2.5 sm:gap-4">
         <button
           type="button"
           onClick={() => setReportType('lost')}
-          className="group flex items-center justify-between gap-4 rounded-2xl border border-amber-200 bg-amber-50/70 p-5 text-left transition-all hover:border-amber-400 hover:bg-amber-50 hover:shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 dark:border-amber-900/60 dark:bg-amber-950/30 dark:hover:border-amber-700 dark:hover:bg-amber-950/50"
+          className="group flex h-full min-h-[76px] min-w-0 flex-col items-start justify-center gap-2 rounded-2xl border border-amber-200 bg-amber-50/70 p-3 text-left transition-all hover:border-amber-400 hover:bg-amber-50 hover:shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 dark:border-amber-900/60 dark:bg-amber-950/30 dark:hover:border-amber-700 dark:hover:bg-amber-950/50 sm:min-h-[68px] sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:p-4"
         >
-          <div className="flex items-center gap-4">
-            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-amber-600 text-white shadow-xs transition-transform group-hover:scale-105">
-              <Plus className="h-6 w-6" strokeWidth={2.4} />
+          <div className="flex min-w-0 flex-col items-start gap-2 sm:flex-row sm:items-center sm:gap-3">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-amber-600 text-white shadow-xs transition-transform group-hover:scale-105 sm:h-10 sm:w-10 sm:rounded-xl">
+              <Plus className="h-4 w-4 sm:h-5 sm:w-5" strokeWidth={2.4} />
             </span>
-            <div>
-              <h2 className="text-base font-semibold text-text-primary">Report Lost Item</h2>
-              <p className="mt-0.5 text-xs text-text-secondary">
-                Share details so someone can help return it.
-              </p>
-            </div>
+            <h2 className="text-[13px] font-semibold leading-tight text-text-primary sm:text-sm">
+              Report Lost Item
+            </h2>
           </div>
-          <ArrowRight className="h-5 w-5 shrink-0 text-amber-700 transition-transform group-hover:translate-x-0.5 dark:text-amber-400" />
+          <ArrowRight className="hidden h-4 w-4 shrink-0 text-amber-700 transition-transform group-hover:translate-x-0.5 dark:text-amber-400 sm:block" />
         </button>
 
         <button
           type="button"
           onClick={() => setReportType('found')}
-          className="group flex items-center justify-between gap-4 rounded-2xl border border-emerald-200 bg-emerald-50/70 p-5 text-left transition-all hover:border-emerald-400 hover:bg-emerald-50 hover:shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 dark:border-emerald-900/60 dark:bg-emerald-950/30 dark:hover:border-emerald-700 dark:hover:bg-emerald-950/50"
+          className="group flex h-full min-h-[76px] min-w-0 flex-col items-start justify-center gap-2 rounded-2xl border border-emerald-200 bg-emerald-50/70 p-3 text-left transition-all hover:border-emerald-400 hover:bg-emerald-50 hover:shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 dark:border-emerald-900/60 dark:bg-emerald-950/30 dark:hover:border-emerald-700 dark:hover:bg-emerald-950/50 sm:min-h-[68px] sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:p-4"
         >
-          <div className="flex items-center gap-4">
-            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-emerald-600 text-white shadow-xs transition-transform group-hover:scale-105">
-              <Plus className="h-6 w-6" strokeWidth={2.4} />
+          <div className="flex min-w-0 flex-col items-start gap-2 sm:flex-row sm:items-center sm:gap-3">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-600 text-white shadow-xs transition-transform group-hover:scale-105 sm:h-10 sm:w-10 sm:rounded-xl">
+              <Plus className="h-4 w-4 sm:h-5 sm:w-5" strokeWidth={2.4} />
             </span>
-            <div>
-              <h2 className="text-base font-semibold text-text-primary">Report Found Item</h2>
-              <p className="mt-0.5 text-xs text-text-secondary">
-                Post a photo to help the owner recognize it.
-              </p>
-            </div>
+            <h2 className="text-[13px] font-semibold leading-tight text-text-primary sm:text-sm">
+              Report Found Item
+            </h2>
           </div>
-          <ArrowRight className="h-5 w-5 shrink-0 text-emerald-700 transition-transform group-hover:translate-x-0.5 dark:text-emerald-400" />
+          <ArrowRight className="hidden h-4 w-4 shrink-0 text-emerald-700 transition-transform group-hover:translate-x-0.5 dark:text-emerald-400 sm:block" />
         </button>
       </section>
 
-      {/* 3. Clickable campus statistics (open items only) */}
-      <section aria-label="Campus statistics" className="grid gap-4 sm:grid-cols-2">
-        <Link
-          to="/app/lost"
-          className="group flex items-center justify-between rounded-2xl border border-border-subtle bg-bg-card p-5 transition-all hover:border-amber-400/70 hover:shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-        >
-          <div>
-            <p className="text-xs font-medium text-text-secondary">Campus Lost Items</p>
-            <p className="mt-1.5 text-3xl font-bold tracking-tight text-text-primary">
-              {isLoading ? '…' : counts.campusOpenLost}
-            </p>
-            <p className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-amber-700 group-hover:underline dark:text-amber-400">
-              Browse lost reports <ArrowRight className="h-3 w-3" />
-            </p>
-          </div>
-          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300">
-            <SearchX className="h-5 w-5" />
-          </span>
-        </Link>
-
-        <Link
-          to="/app/found"
-          className="group flex items-center justify-between rounded-2xl border border-border-subtle bg-bg-card p-5 transition-all hover:border-emerald-400/70 hover:shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-        >
-          <div>
-            <p className="text-xs font-medium text-text-secondary">Campus Found Items</p>
-            <p className="mt-1.5 text-3xl font-bold tracking-tight text-text-primary">
-              {isLoading ? '…' : counts.campusOpenFound}
-            </p>
-            <p className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-emerald-700 group-hover:underline dark:text-emerald-400">
-              Browse found reports <ArrowRight className="h-3 w-3" />
-            </p>
-          </div>
-          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
-            <PackageCheck className="h-5 w-5" />
-          </span>
-        </Link>
-      </section>
-
-      {/* 4. Recently reported items */}
-      <section className="space-y-4 pt-1">
+      {/* 3. Recently reported items */}
+      <section className="space-y-4">
         <div className="flex items-center justify-between">
           <h2 className="text-lg font-semibold text-text-primary">Recent Lost Items</h2>
           <Link
