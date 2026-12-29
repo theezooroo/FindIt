@@ -1,0 +1,47 @@
+name: FindIt CI
+
+on:
+  push:
+    branches: [main, develop, "feature/**"]
+  pull_request:
+    branches: [main, develop]
+
+jobs:
+  backend-check:
+    name: Backend Unit & Security Tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci
+      - name: Run unit and contract tests (no live secrets required)
+        env:
+          NODE_ENV: test
+          JWT_ACCESS_SECRET: ci-test-jwt-secret-placeholder-minimum-32-chars
+          OTP_HASH_SECRET: ci-test-otp-secret-placeholder-minimum-32-chars
+          CLIENT_ORIGIN: http://localhost:5173
+          FRONTEND_URL: http://localhost:5173
+        run: npm test
+
+  frontend-build:
+    name: Frontend Production Build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run build

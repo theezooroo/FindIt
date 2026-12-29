@@ -8,7 +8,7 @@ export default function ProtectedRoute({ children }) {
 
   if (isInitializing) {
     return (
-      <div className="flex min-h-[calc(100vh-13rem)] items-center justify-center px-4">
+      <div className="flex min-h-screen items-center justify-center bg-bg-main px-4 text-text-primary">
         <div className="flex items-center gap-2.5 text-sm font-medium text-text-secondary">
           <Loader2 className="h-4 w-4 animate-spin text-primary" />
           Checking your session...

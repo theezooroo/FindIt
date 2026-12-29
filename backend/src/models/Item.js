@@ -1,12 +1,13 @@
 import mongoose from 'mongoose';
+import { computeOpenExpiry } from '../utils/retention.js';
 
 export const ITEM_CATEGORIES = Object.freeze([
   'electronics',
+  'books',
   'wallets',
   'id_cards',
   'keys',
   'bags',
-  'books',
   'accessories',
   'clothing',
   'other',
@@ -27,8 +28,29 @@ const imageSchema = new mongoose.Schema(
     },
     publicId: {
       type: String,
+      required: [true, 'Image publicId is required'],
       trim: true,
+    },
+    format: {
+      type: String,
+      trim: true,
+      lowercase: true,
       default: '',
+    },
+    bytes: {
+      type: Number,
+      min: 0,
+      default: 0,
+    },
+    width: {
+      type: Number,
+      min: 0,
+      default: 0,
+    },
+    height: {
+      type: Number,
+      min: 0,
+      default: 0,
     },
     altText: {
       type: String,
@@ -79,9 +101,9 @@ const itemSchema = new mongoose.Schema(
     },
     color: {
       type: String,
-      required: [true, 'Color is required'],
       trim: true,
       maxlength: [50, 'Color cannot exceed 50 characters'],
+      default: '',
     },
     brand: {
       type: String,
@@ -109,20 +131,55 @@ const itemSchema = new mongoose.Schema(
         message: 'A maximum of 5 images can be attached to an item',
       },
     },
-    privateVerificationDetails: {
-      type: String,
-      trim: true,
-      maxlength: [1000, 'Private verification details cannot exceed 1000 characters'],
-      select: false,
-      default: '',
-    },
     status: {
       type: String,
       enum: {
-        values: ['open', 'claimed', 'resolved', 'closed'],
+        values: ['open', 'resolved', 'expired'],
         message: 'Invalid item status',
       },
       default: 'open',
+    },
+    resolvedAt: {
+      type: Date,
+      default: null,
+    },
+    // Retention deadline: 30 days from creation/renewal when open, 7 days after resolution.
+    // NO raw TTL index here: scheduled cleanup handles Cloudinary image deletion & conversation snapshots first.
+    expiresAt: {
+      type: Date,
+      default: () => computeOpenExpiry(),
+    },
+    renewedCount: {
+      type: Number,
+      min: 0,
+      default: 0,
+    },
+    expiryWarningSentAt: {
+      type: Date,
+      default: null,
+    },
+    expiredNoticeSentAt: {
+      type: Date,
+      default: null,
+    },
+    isHidden: {
+      type: Boolean,
+      default: false,
+    },
+    moderationReason: {
+      type: String,
+      trim: true,
+      maxlength: [500, 'Moderation reason cannot exceed 500 characters'],
+      default: '',
+    },
+    moderatedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      default: null,
+    },
+    moderatedAt: {
+      type: Date,
+      default: null,
     },
   },
   {
@@ -130,9 +187,10 @@ const itemSchema = new mongoose.Schema(
   }
 );
 
-itemSchema.index({ type: 1, status: 1, createdAt: -1 });
+itemSchema.index({ isHidden: 1, type: 1, status: 1, createdAt: -1 });
+itemSchema.index({ status: 1, expiresAt: 1 });
 itemSchema.index({ category: 1, status: 1, createdAt: -1 });
 itemSchema.index({ reportedBy: 1, createdAt: -1 });
-itemSchema.index({ title: 'text', description: 'text', location: 'text' });
+itemSchema.index({ itemDate: -1 });
 
 export const Item = mongoose.models.Item || mongoose.model('Item', itemSchema);

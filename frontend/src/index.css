@@ -49,6 +49,10 @@ body {
   transition: background-color 180ms ease, color 180ms ease;
 }
 
+.safe-bottom {
+  padding-bottom: max(0.375rem, env(safe-area-inset-bottom));
+}
+
 @keyframes float-slow {
   0%,
   100% {

@@ -23,11 +23,16 @@ build/
 npm-debug.log*
 *.log
 
-# Test coverage & temporary files
+# Test coverage, backups & temporary files
 coverage/
 .vitest/
 tmp/
 .cache/
+backups/
+*.backup.json
+findit-pre-*.json
+*.dump
+*.archive
 
 # OS & editor files
 .DS_Store

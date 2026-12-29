@@ -29,6 +29,17 @@ export const env = Object.freeze({
     pass: (process.env.SMTP_PASS || '').trim(),
     mailFrom: (process.env.MAIL_FROM || '').trim(),
   }),
+  cloudinary: Object.freeze({
+    cloudName: (process.env.CLOUDINARY_CLOUD_NAME || '').trim(),
+    apiKey: (process.env.CLOUDINARY_API_KEY || '').trim(),
+    apiSecret: (process.env.CLOUDINARY_API_SECRET || '').trim(),
+    folder: (process.env.CLOUDINARY_FOLDER || 'findit').trim().replace(/^\/+|\/+$/g, '') || 'findit',
+    uploadPreset: (process.env.CLOUDINARY_UPLOAD_PRESET || '').trim(),
+  }),
+  cleanupCronSecret: (process.env.CLEANUP_CRON_SECRET || process.env.CRON_SECRET || '').trim(),
+  enableApiDocs:
+    String(process.env.ENABLE_API_DOCS || '').toLowerCase() === 'true' ||
+    process.env.NODE_ENV !== 'production',
   isProduction: process.env.NODE_ENV === 'production',
 });
 
@@ -90,4 +101,21 @@ export function getRequiredSmtpConfig() {
   }
 
   return { host, port, secure, user, pass, mailFrom };
+}
+
+export function getRequiredCloudinaryConfig() {
+  const { cloudName, apiKey, apiSecret, folder, uploadPreset } = env.cloudinary;
+  const missing = [];
+
+  if (!cloudName) missing.push('CLOUDINARY_CLOUD_NAME');
+  if (!apiKey) missing.push('CLOUDINARY_API_KEY');
+  if (!apiSecret) missing.push('CLOUDINARY_API_SECRET');
+
+  if (missing.length > 0) {
+    throw new Error(
+      `Missing Cloudinary configuration variable(s): ${missing.join(', ')}.`
+    );
+  }
+
+  return { cloudName, apiKey, apiSecret, folder, uploadPreset };
 }

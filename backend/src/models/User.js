@@ -44,6 +44,19 @@ const userSchema = new mongoose.Schema(
       type: Number,
       default: 0,
     },
+    // Atomic fixed-window counter preventing concurrent upload-signature requests from exceeding 50/hr.
+    uploadQuota: {
+      windowStart: {
+        type: Date,
+        default: null,
+        select: false,
+      },
+      count: {
+        type: Number,
+        default: 0,
+        select: false,
+      },
+    },
   },
   {
     timestamps: true,

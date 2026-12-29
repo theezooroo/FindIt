@@ -12,12 +12,11 @@ const notificationSchema = new mongoose.Schema(
       required: [true, 'Notification type is required'],
       enum: {
         values: [
-          'claim_submitted',
-          'claim_approved',
-          'claim_rejected',
-          'claim_status_changed',
-          'handover_confirmed',
-          'item_returned',
+          'new_message',
+          'item_resolved',
+          'item_expiring',
+          'item_expired',
+          'conversation_expiring',
           'admin_action',
         ],
         message: 'Invalid notification type',
@@ -40,14 +39,21 @@ const notificationSchema = new mongoose.Schema(
       ref: 'Item',
       default: null,
     },
-    relatedClaim: {
+    relatedConversation: {
       type: mongoose.Schema.Types.ObjectId,
-      ref: 'Claim',
+      ref: 'Conversation',
       default: null,
     },
     isRead: {
       type: Boolean,
       default: false,
+    },
+    // Optional unique key prevents duplicate notifications during retried operations.
+    dedupeKey: {
+      type: String,
+      trim: true,
+      maxlength: 160,
+      default: undefined,
     },
   },
   {
@@ -56,6 +62,10 @@ const notificationSchema = new mongoose.Schema(
 );
 
 notificationSchema.index({ recipient: 1, isRead: 1, createdAt: -1 });
+notificationSchema.index(
+  { dedupeKey: 1 },
+  { unique: true, partialFilterExpression: { dedupeKey: { $type: 'string' } } }
+);
 
 export const Notification =
   mongoose.models.Notification ||

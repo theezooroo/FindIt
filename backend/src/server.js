@@ -3,20 +3,34 @@ import { connectDatabase, disconnectDatabase } from './config/db.js';
 import { env } from './config/env.js';
 import { User } from './models/User.js';
 import { Item } from './models/Item.js';
-import { Claim } from './models/Claim.js';
+import { Conversation } from './models/Conversation.js';
+import { Message } from './models/Message.js';
+import { UserBlock } from './models/UserBlock.js';
+import { AbuseReport } from './models/AbuseReport.js';
 import { Notification } from './models/Notification.js';
 import { Session } from './models/Session.js';
 import { EmailVerification } from './models/EmailVerification.js';
 import { PasswordResetToken } from './models/PasswordResetToken.js';
+import { UploadAuthorization } from './models/UploadAuthorization.js';
+import { IdempotencyKey } from './models/IdempotencyKey.js';
+import { AuditLog } from './models/AuditLog.js';
+import { RateLimitBucket } from './models/RateLimitBucket.js';
 
 const MODELS = [
   User,
   Item,
-  Claim,
+  Conversation,
+  Message,
+  UserBlock,
+  AbuseReport,
   Notification,
   Session,
   EmailVerification,
   PasswordResetToken,
+  UploadAuthorization,
+  IdempotencyKey,
+  AuditLog,
+  RateLimitBucket,
 ];
 
 let server = null;

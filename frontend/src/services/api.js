@@ -116,7 +116,30 @@ api.interceptors.response.use(
 );
 
 export function getApiErrorMessage(error, fallback = 'Something went wrong. Please try again.') {
-  return error?.response?.data?.message || fallback;
+  const serverMessage = error?.response?.data?.message;
+  if (typeof serverMessage === 'string' && serverMessage.trim()) {
+    return serverMessage.trim();
+  }
+
+  if (error?.code === 'ECONNABORTED') {
+    return 'The request timed out. Please try again.';
+  }
+
+  const status = error?.response?.status;
+  if (error?.isAxiosError && !error?.response) {
+    return 'Unable to reach the server. Please check your connection and try again.';
+  }
+  if (status >= 500) {
+    return 'The server encountered an unexpected error or is temporarily restarting. Please wait a moment and try again.';
+  }
+  if (status === 429) {
+    return 'Too many requests. Please wait a moment and try again.';
+  }
+  if (status === 413) {
+    return 'The request is too large. Please try smaller files.';
+  }
+
+  return fallback;
 }
 
 export async function checkApiHealth(signal) {

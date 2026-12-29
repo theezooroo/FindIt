@@ -15,6 +15,10 @@ export function getHealthStatus(_req, res) {
       database: {
         status: dbStatus.state,
       },
+      rateLimiting: {
+        store: 'mongodb',
+        status: dbStatus.isConnected ? 'ready' : 'unavailable',
+      },
       timestamp: new Date().toISOString(),
     },
   });

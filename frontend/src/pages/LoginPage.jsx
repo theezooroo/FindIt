@@ -36,11 +36,13 @@ export default function LoginPage() {
     setIsSubmitting(true);
 
     try {
-      await login({ email: email.trim().toLowerCase(), password });
+      const authenticatedUser = await login({ email: email.trim().toLowerCase(), password });
       const redirectTo =
-        typeof state.from === 'string' && state.from.startsWith('/app')
-          ? state.from
-          : '/app';
+        state.from === '/admin' && authenticatedUser?.role === 'admin'
+          ? '/admin'
+          : typeof state.from === 'string' && state.from.startsWith('/app')
+            ? state.from
+            : '/app';
       navigate(redirectTo, { replace: true });
     } catch (error) {
       setErrorMessage(
