@@ -16,7 +16,8 @@ import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
 
 const app = express();
 
-// Trust the first proxy hop in production (e.g., Vercel) so IP-based rate limiting stays accurate.
+// Conservatively trust only the immediate ingress proxy hop in production (e.g., Render LB).
+// Do NOT set trust proxy to true or 2 blindly while the backend origin is directly reachable.
 if (env.isProduction) {
   app.set('trust proxy', 1);
 }

@@ -1,6 +1,6 @@
 import app from './app.js';
 import { connectDatabase, disconnectDatabase } from './config/db.js';
-import { env } from './config/env.js';
+import { env, validateProductionConfig } from './config/env.js';
 import { User } from './models/User.js';
 import { Item } from './models/Item.js';
 import { Conversation } from './models/Conversation.js';
@@ -41,6 +41,9 @@ async function initializeModels() {
 
 async function startServer() {
   try {
+    if (env.isProduction) {
+      validateProductionConfig();
+    }
     await connectDatabase();
     await initializeModels();
 

@@ -1,5 +1,9 @@
 import nodemailer from 'nodemailer';
-import { getRequiredSmtpConfig } from '../config/env.js';
+import {
+  getActiveEmailProvider,
+  getRequiredBrevoConfig,
+  getRequiredSmtpConfig,
+} from '../config/env.js';
 
 let cachedTransporter = null;
 
@@ -10,6 +14,13 @@ function escapeHtml(value) {
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
+}
+
+function createEmailError(code, message) {
+  const err = new Error(message);
+  err.code = code;
+  err.statusCode = 503;
+  return err;
 }
 
 function getTransporter() {
@@ -32,6 +43,95 @@ function getTransporter() {
   });
 
   return cachedTransporter;
+}
+
+async function sendViaBrevo({ to, toName, subject, text, html }) {
+  const { apiKey, apiUrl, timeoutMs, sender } = getRequiredBrevoConfig();
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+
+  let response;
+  try {
+    response = await fetch(apiUrl, {
+      method: 'POST',
+      headers: {
+        accept: 'application/json',
+        'content-type': 'application/json',
+        'api-key': apiKey,
+      },
+      body: JSON.stringify({
+        sender,
+        to: [toName ? { email: to, name: toName } : { email: to }],
+        subject,
+        htmlContent: html,
+        textContent: text,
+      }),
+      signal: controller.signal,
+    });
+  } catch (error) {
+    if (error?.name === 'AbortError') {
+      throw createEmailError('BREVO_TIMEOUT', 'Email delivery timed out. Please try again shortly.');
+    }
+    throw createEmailError(
+      'BREVO_NETWORK_ERROR',
+      'Unable to reach the email delivery service. Please try again shortly.'
+    );
+  } finally {
+    clearTimeout(timer);
+  }
+
+  if (response.ok) {
+    return;
+  }
+
+  // Classify strictly by HTTP status — never log or echo API keys, OTPs, or raw provider payloads.
+  if (response.status === 429 || response.status === 402) {
+    throw createEmailError(
+      'BREVO_QUOTA_EXCEEDED',
+      'Email delivery quota reached. Please try again later.'
+    );
+  }
+  if (response.status === 401 || response.status === 403) {
+    throw createEmailError(
+      'BREVO_AUTH_FAILED',
+      'Email delivery authentication failed.'
+    );
+  }
+  if (response.status >= 500) {
+    throw createEmailError(
+      'BREVO_PROVIDER_ERROR',
+      'Email delivery service is temporarily unavailable. Please try again shortly.'
+    );
+  }
+
+  throw createEmailError(
+    'BREVO_REQUEST_FAILED',
+    'Email delivery request was rejected. Please try again shortly.'
+  );
+}
+
+async function dispatchEmail({ to, toName, subject, text, html }) {
+  const provider = getActiveEmailProvider();
+
+  if (provider === 'brevo') {
+    await sendViaBrevo({ to, toName, subject, text, html });
+    return;
+  }
+
+  if (provider === 'smtp') {
+    const { mailFrom } = getRequiredSmtpConfig();
+    const transporter = getTransporter();
+    await transporter.sendMail({
+      from: mailFrom,
+      to,
+      subject,
+      text,
+      html,
+    });
+    return;
+  }
+
+  throw createEmailError('EMAIL_PROVIDER_INVALID', 'Unsupported email provider configuration.');
 }
 
 function renderEmailShell({ title, previewText, contentHtml }) {
@@ -73,9 +173,17 @@ function renderEmailShell({ title, previewText, contentHtml }) {
 }
 
 export async function verifyEmailTransport() {
-  const transporter = getTransporter();
-  await transporter.verify();
-  return true;
+  const provider = getActiveEmailProvider();
+  if (provider === 'brevo') {
+    getRequiredBrevoConfig();
+    return true;
+  }
+  if (provider === 'smtp') {
+    const transporter = getTransporter();
+    await transporter.verify();
+    return true;
+  }
+  throw createEmailError('EMAIL_PROVIDER_INVALID', 'Unsupported email provider configuration.');
 }
 
 export async function sendRegistrationOtpEmail({
@@ -84,8 +192,6 @@ export async function sendRegistrationOtpEmail({
   otp,
   expiresInMinutes = 5,
 }) {
-  const { mailFrom } = getRequiredSmtpConfig();
-  const transporter = getTransporter();
   const safeName = escapeHtml(name);
   const safeOtp = escapeHtml(otp);
 
@@ -117,9 +223,9 @@ export async function sendRegistrationOtpEmail({
     "If you didn't request this email, you can safely ignore it.",
   ].join('\n');
 
-  await transporter.sendMail({
-    from: mailFrom,
+  await dispatchEmail({
     to,
+    toName: name,
     subject: 'Your FindIt verification code',
     text,
     html,
@@ -132,8 +238,6 @@ export async function sendPasswordResetEmail({
   resetUrl,
   expiresInMinutes = 15,
 }) {
-  const { mailFrom } = getRequiredSmtpConfig();
-  const transporter = getTransporter();
   const safeName = escapeHtml(name);
   const safeUrl = escapeHtml(resetUrl);
 
@@ -171,9 +275,9 @@ export async function sendPasswordResetEmail({
     "If you didn't request this, you can safely ignore this email.",
   ].join('\n');
 
-  await transporter.sendMail({
-    from: mailFrom,
+  await dispatchEmail({
     to,
+    toName: name,
     subject: 'Reset your FindIt password',
     text,
     html,
@@ -181,8 +285,6 @@ export async function sendPasswordResetEmail({
 }
 
 export async function sendPasswordChangedEmail({ to, name }) {
-  const { mailFrom } = getRequiredSmtpConfig();
-  const transporter = getTransporter();
   const safeName = escapeHtml(name);
   const changedAt = new Date().toUTCString();
 
@@ -208,9 +310,9 @@ export async function sendPasswordChangedEmail({ to, name }) {
     'If you did not make this change, reset your password immediately.',
   ].join('\n');
 
-  await transporter.sendMail({
-    from: mailFrom,
+  await dispatchEmail({
     to,
+    toName: name,
     subject: 'Your FindIt password was changed',
     text,
     html,
