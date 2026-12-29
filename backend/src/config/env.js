@@ -12,6 +12,26 @@ export const env = Object.freeze({
     .split(',')
     .map((origin) => origin.trim())
     .filter(Boolean),
+  mongoUri: (process.env.MONGODB_URI || '').trim(),
   isProduction: process.env.NODE_ENV === 'production',
 });
 
+export function getRequiredMongoUri() {
+  if (!env.mongoUri) {
+    throw new Error(
+      'MONGODB_URI is missing. Add it to backend/.env before starting the server.'
+    );
+  }
+
+  const hasValidProtocol =
+    env.mongoUri.startsWith('mongodb://') ||
+    env.mongoUri.startsWith('mongodb+srv://');
+
+  if (!hasValidProtocol) {
+    throw new Error(
+      'MONGODB_URI is invalid. It must begin with mongodb:// or mongodb+srv://.'
+    );
+  }
+
+  return env.mongoUri;
+}
