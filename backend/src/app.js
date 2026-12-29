@@ -1,13 +1,16 @@
 import express from 'express';
+import cookieParser from 'cookie-parser';
 import cors from 'cors';
 import helmet from 'helmet';
 import { env } from './config/env.js';
 import healthRoutes from './routes/healthRoutes.js';
+import authRoutes from './routes/authRoutes.js';
+import { generalApiLimiter } from './middleware/rateLimiters.js';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
 
 const app = express();
 
-// Trust the first proxy hop in production (e.g., Vercel) so IP-based features stay accurate.
+// Trust the first proxy hop in production (e.g., Vercel) so IP-based rate limiting stays accurate.
 if (env.isProduction) {
   app.set('trust proxy', 1);
 }
@@ -33,11 +36,13 @@ app.use(
 
 app.use(express.json({ limit: '100kb' }));
 app.use(express.urlencoded({ extended: true, limit: '100kb' }));
+app.use(cookieParser());
 
+app.use('/api', generalApiLimiter);
 app.use('/api/health', healthRoutes);
+app.use('/api/auth', authRoutes);
 
 app.use(notFoundHandler);
 app.use(errorHandler);
 
 export default app;
-

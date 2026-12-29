@@ -1,38 +1,87 @@
 import { useState } from 'react';
-import { Eye, EyeOff, Info, Lock, Mail, MapPin, User } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { AlertCircle, Eye, EyeOff, Loader2, Lock, Mail, MapPin, User } from 'lucide-react';
+import { Link, Navigate, useNavigate } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext.jsx';
+import { getApiErrorMessage, registerUser } from '../services/api.js';
+
+const MAX_BCRYPT_BYTES = 72;
+
+function getUtf8ByteLength(value) {
+  return new TextEncoder().encode(value).length;
+}
 
 export default function RegisterPage() {
-  const [fullName, setFullName] = useState('');
+  const navigate = useNavigate();
+  const { isAuthenticated, isInitializing } = useAuth();
+
+  const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [formFeedback, setFormFeedback] = useState(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [errorMessage, setErrorMessage] = useState('');
 
-  const handleSubmit = (event) => {
+  if (!isInitializing && isAuthenticated) {
+    return <Navigate to="/app" replace />;
+  }
+
+  const handleSubmit = async (event) => {
     event.preventDefault();
+    setErrorMessage('');
+
+    const trimmedName = name.trim();
+    const trimmedEmail = email.trim().toLowerCase();
+
+    if (trimmedName.length < 2) {
+      setErrorMessage('Full name must be at least 2 characters long.');
+      return;
+    }
 
     if (password.length < 8) {
-      setFormFeedback({
-        type: 'error',
-        text: 'Use at least 8 characters for your password.',
-      });
+      setErrorMessage('Password must be at least 8 characters long.');
+      return;
+    }
+
+    if (getUtf8ByteLength(password) > MAX_BCRYPT_BYTES) {
+      setErrorMessage('Password cannot exceed 72 bytes.');
       return;
     }
 
     if (password !== confirmPassword) {
-      setFormFeedback({
-        type: 'error',
-        text: 'Passwords do not match. Please double-check both fields.',
-      });
+      setErrorMessage('Passwords do not match.');
       return;
     }
 
-    setFormFeedback({
-      type: 'info',
-      text: 'Account registration will be connected to MongoDB and secure backend authentication in Phases 2 and 3. No account was created yet.',
-    });
+    setIsSubmitting(true);
+
+    try {
+      const response = await registerUser({
+        name: trimmedName,
+        email: trimmedEmail,
+        password,
+        confirmPassword,
+      });
+
+      const { challengeId, email: verifiedTarget, expiresInSeconds, resendCooldownSeconds } =
+        response.data;
+
+      navigate('/verify-email', {
+        replace: true,
+        state: {
+          challengeId,
+          email: verifiedTarget,
+          expiresInSeconds,
+          resendCooldownSeconds,
+        },
+      });
+    } catch (error) {
+      setErrorMessage(
+        getApiErrorMessage(error, 'Unable to start registration. Please try again.')
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -46,22 +95,17 @@ export default function RegisterPage() {
             Create your account
           </h1>
           <p className="mt-1.5 text-sm text-text-secondary">
-            Join your campus lost and found community on FindIt.
+            Use any valid email address to join FindIt.
           </p>
         </div>
 
-        {formFeedback && (
+        {errorMessage && (
           <div
-            role="status"
-            aria-live="polite"
-            className={`mt-5 flex items-start gap-2.5 rounded-xl border p-3 text-xs leading-relaxed ${
-              formFeedback.type === 'error'
-                ? 'border-rose-200 bg-rose-50 text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/50 dark:text-rose-200'
-                : 'border-indigo-200 bg-indigo-50 text-indigo-800 dark:border-indigo-900/70 dark:bg-indigo-950/60 dark:text-indigo-200'
-            }`}
+            role="alert"
+            className="mt-5 flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs leading-relaxed text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/50 dark:text-rose-200"
           >
-            <Info className="mt-0.5 h-4 w-4 shrink-0" />
-            <span>{formFeedback.text}</span>
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+            <span>{errorMessage}</span>
           </div>
         )}
 
@@ -80,12 +124,14 @@ export default function RegisterPage() {
               />
               <input
                 id="register-name"
-                name="fullName"
+                name="name"
                 type="text"
                 autoComplete="name"
                 required
-                value={fullName}
-                onChange={(event) => setFullName(event.target.value)}
+                minLength={2}
+                maxLength={100}
+                value={name}
+                onChange={(event) => setName(event.target.value)}
                 placeholder="Your full name"
                 className="h-11 w-full rounded-xl border border-border-subtle bg-bg-main pl-10 pr-4 text-sm text-text-primary placeholder:text-text-secondary focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
               />
@@ -97,7 +143,7 @@ export default function RegisterPage() {
               htmlFor="register-email"
               className="block text-sm font-medium text-text-primary"
             >
-              Campus email
+              Email address
             </label>
             <div className="relative mt-1.5">
               <Mail
@@ -110,9 +156,10 @@ export default function RegisterPage() {
                 type="email"
                 autoComplete="email"
                 required
+                maxLength={254}
                 value={email}
                 onChange={(event) => setEmail(event.target.value)}
-                placeholder="you@campus.edu"
+                placeholder="you@example.com"
                 className="h-11 w-full rounded-xl border border-border-subtle bg-bg-main pl-10 pr-4 text-sm text-text-primary placeholder:text-text-secondary focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
               />
             </div>
@@ -182,9 +229,11 @@ export default function RegisterPage() {
 
           <button
             type="submit"
-            className="inline-flex h-11 w-full items-center justify-center rounded-xl bg-primary text-sm font-semibold text-white transition-colors hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-bg-card"
+            disabled={isSubmitting}
+            className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary text-sm font-semibold text-white transition-colors hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-bg-card"
           >
-            Create Account
+            {isSubmitting && <Loader2 className="h-4 w-4 animate-spin" />}
+            {isSubmitting ? 'Sending verification code...' : 'Create Account'}
           </button>
         </form>
 

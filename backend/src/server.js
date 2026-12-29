@@ -6,8 +6,18 @@ import { Item } from './models/Item.js';
 import { Claim } from './models/Claim.js';
 import { Notification } from './models/Notification.js';
 import { Session } from './models/Session.js';
+import { EmailVerification } from './models/EmailVerification.js';
+import { PasswordResetToken } from './models/PasswordResetToken.js';
 
-const MODELS = [User, Item, Claim, Notification, Session];
+const MODELS = [
+  User,
+  Item,
+  Claim,
+  Notification,
+  Session,
+  EmailVerification,
+  PasswordResetToken,
+];
 
 let server = null;
 

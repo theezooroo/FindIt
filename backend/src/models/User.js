@@ -26,10 +26,10 @@ const userSchema = new mongoose.Schema(
     role: {
       type: String,
       enum: {
-        values: ['student', 'admin'],
-        message: 'Role must be either student or admin',
+        values: ['user', 'admin'],
+        message: 'Role must be either user or admin',
       },
-      default: 'student',
+      default: 'user',
     },
     isEmailVerified: {
       type: Boolean,
@@ -38,6 +38,11 @@ const userSchema = new mongoose.Schema(
     isActive: {
       type: Boolean,
       default: true,
+    },
+    // Incremented on password reset so previously issued access JWTs become invalid immediately.
+    tokenVersion: {
+      type: Number,
+      default: 0,
     },
   },
   {

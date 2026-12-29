@@ -1,47 +1,30 @@
 import { useState } from 'react';
-import { MapPin, Menu, X } from 'lucide-react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { LogOut, MapPin, Menu, X } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext.jsx';
 import ThemeToggle from './ThemeToggle.jsx';
-
-const navLinks = [
-  { label: 'Home', hash: '#top' },
-  { label: 'Features', hash: '#features' },
-  { label: 'How It Works', hash: '#how-it-works' },
-];
 
 export default function Navbar() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const location = useLocation();
   const navigate = useNavigate();
+  const { isAuthenticated, logout } = useAuth();
 
-  const handleSectionLink = (event, hash) => {
-    event.preventDefault();
+  const handleSignOut = async () => {
     setMobileMenuOpen(false);
-
-    if (location.pathname !== '/') {
-      navigate(`/${hash}`);
-      return;
-    }
-
-    if (hash === '#top') {
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-      return;
-    }
-
-    const target = document.querySelector(hash);
-    if (target) {
-      target.scrollIntoView({ behavior: 'smooth' });
-    }
+    await logout();
+    navigate('/login', { replace: true });
   };
 
   return (
-    <header className="sticky top-0 z-40 border-b border-border-subtle bg-bg-card/95 backdrop-blur-sm">
+    <header className="sticky top-0 z-40 border-b border-border-subtle/70 bg-bg-main/90 backdrop-blur-sm">
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
-        {/* Left: Brand */}
         <Link
           to="/"
-          onClick={(event) => handleSectionLink(event, '#top')}
-          className="flex shrink-0 items-center gap-2.5 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-bg-card"
+          onClick={() => {
+            setMobileMenuOpen(false);
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }}
+          className="flex shrink-0 items-center gap-2.5 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-bg-main"
         >
           <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary text-white shadow-xs">
             <MapPin className="h-5 w-5" strokeWidth={2.2} />
@@ -51,87 +34,100 @@ export default function Navbar() {
           </span>
         </Link>
 
-        {/* Center: Public landing navigation */}
-        <nav aria-label="Primary navigation" className="hidden items-center gap-1 md:flex">
-          {navLinks.map((link) => (
-            <a
-              key={link.hash}
-              href={link.hash}
-              onClick={(event) => handleSectionLink(event, link.hash)}
-              className="rounded-lg px-3.5 py-2 text-sm font-medium text-text-secondary transition-colors hover:bg-bg-muted hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-            >
-              {link.label}
-            </a>
-          ))}
-        </nav>
-
-        {/* Right: Theme + Auth actions */}
         <div className="flex items-center gap-2">
           <ThemeToggle />
 
-          <Link
-            to="/login"
-            className="hidden h-10 items-center justify-center rounded-lg px-3.5 text-sm font-medium text-text-primary transition-colors hover:bg-bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary md:inline-flex"
-          >
-            Sign In
-          </Link>
+          {isAuthenticated ? (
+            <>
+              <Link
+                to="/app"
+                className="hidden h-10 items-center justify-center rounded-lg bg-primary px-4 text-sm font-semibold text-white transition-colors hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-bg-main sm:inline-flex"
+              >
+                Dashboard
+              </Link>
+              <button
+                type="button"
+                onClick={handleSignOut}
+                className="hidden h-10 items-center justify-center gap-1.5 rounded-lg border border-border-subtle bg-bg-card px-3.5 text-sm font-medium text-text-primary transition-colors hover:bg-bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:inline-flex"
+              >
+                <LogOut className="h-4 w-4" />
+                Sign Out
+              </button>
+            </>
+          ) : (
+            <>
+              <Link
+                to="/login"
+                className="hidden h-10 items-center justify-center rounded-lg px-3.5 text-sm font-medium text-text-primary transition-colors hover:bg-bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:inline-flex"
+              >
+                Sign In
+              </Link>
 
-          <Link
-            to="/register"
-            className="hidden h-10 items-center justify-center rounded-lg bg-primary px-4 text-sm font-semibold text-white transition-colors hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-bg-card md:inline-flex"
-          >
-            Get Started
-          </Link>
+              <Link
+                to="/register"
+                className="hidden h-10 items-center justify-center rounded-lg bg-primary px-4 text-sm font-semibold text-white transition-colors hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-bg-main sm:inline-flex"
+              >
+                Get Started
+              </Link>
+            </>
+          )}
 
-          {/* Mobile menu toggle */}
           <button
             type="button"
             onClick={() => setMobileMenuOpen((open) => !open)}
             aria-expanded={mobileMenuOpen}
             aria-controls="mobile-nav-menu"
             aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
-            className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-border-subtle bg-bg-card text-text-secondary transition-colors hover:bg-bg-muted hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary md:hidden"
+            className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-border-subtle bg-bg-card text-text-secondary transition-colors hover:bg-bg-muted hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:hidden"
           >
             {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
           </button>
         </div>
       </div>
 
-      {/* Mobile navigation menu */}
       {mobileMenuOpen && (
         <nav
           id="mobile-nav-menu"
           aria-label="Mobile navigation"
-          className="border-t border-border-subtle bg-bg-card px-4 pb-5 pt-3 md:hidden"
+          className="border-t border-border-subtle bg-bg-card px-4 py-4 sm:hidden"
         >
-          <div className="flex flex-col gap-1">
-            {navLinks.map((link) => (
-              <a
-                key={link.hash}
-                href={link.hash}
-                onClick={(event) => handleSectionLink(event, link.hash)}
-                className="flex min-h-[44px] items-center rounded-lg px-3 text-sm font-medium text-text-primary transition-colors hover:bg-bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-              >
-                {link.label}
-              </a>
-            ))}
-          </div>
-
-          <div className="mt-3 grid grid-cols-2 gap-2 border-t border-border-subtle pt-4">
-            <Link
-              to="/login"
-              onClick={() => setMobileMenuOpen(false)}
-              className="inline-flex h-11 items-center justify-center rounded-lg border border-border-subtle bg-bg-main text-sm font-semibold text-text-primary transition-colors hover:bg-bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-            >
-              Sign In
-            </Link>
-            <Link
-              to="/register"
-              onClick={() => setMobileMenuOpen(false)}
-              className="inline-flex h-11 items-center justify-center rounded-lg bg-primary text-sm font-semibold text-white transition-colors hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-            >
-              Get Started
-            </Link>
+          <div className="grid grid-cols-2 gap-2.5">
+            {isAuthenticated ? (
+              <>
+                <Link
+                  to="/app"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="inline-flex h-11 items-center justify-center rounded-lg bg-primary text-sm font-semibold text-white transition-colors hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                >
+                  Dashboard
+                </Link>
+                <button
+                  type="button"
+                  onClick={handleSignOut}
+                  className="inline-flex h-11 items-center justify-center gap-1.5 rounded-lg border border-border-subtle bg-bg-main text-sm font-semibold text-text-primary transition-colors hover:bg-bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                >
+                  <LogOut className="h-4 w-4" />
+                  Sign Out
+                </button>
+              </>
+            ) : (
+              <>
+                <Link
+                  to="/login"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="inline-flex h-11 items-center justify-center rounded-lg border border-border-subtle bg-bg-main text-sm font-semibold text-text-primary transition-colors hover:bg-bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                >
+                  Sign In
+                </Link>
+                <Link
+                  to="/register"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="inline-flex h-11 items-center justify-center rounded-lg bg-primary text-sm font-semibold text-white transition-colors hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                >
+                  Get Started
+                </Link>
+              </>
+            )}
           </div>
         </nav>
       )}

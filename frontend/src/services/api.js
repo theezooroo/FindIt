@@ -2,14 +2,122 @@ import axios from 'axios';
 
 const baseURL = import.meta.env.VITE_API_BASE_URL || '/api';
 
+// Access token lives strictly in JS memory — never localStorage or sessionStorage.
+let accessToken = null;
+let refreshPromise = null;
+let authClearedHandler = null;
+// Incremented on explicit sign-out/clear so an in-flight refresh cannot restore stale auth state.
+let sessionEpoch = 0;
+
+export function setAccessToken(token) {
+  accessToken = token || null;
+}
+
+export function clearAccessToken() {
+  sessionEpoch += 1;
+  accessToken = null;
+}
+
+export function getAccessToken() {
+  return accessToken;
+}
+
+export function getSessionEpoch() {
+  return sessionEpoch;
+}
+
+export function onAuthCleared(handler) {
+  authClearedHandler = handler;
+}
+
 export const api = axios.create({
   baseURL,
-  timeout: 10000,
+  timeout: 15000,
   withCredentials: true,
   headers: {
     'Content-Type': 'application/json',
   },
 });
+
+const SKIP_REFRESH_PATHS = [
+  '/auth/login',
+  '/auth/register',
+  '/auth/verify-email',
+  '/auth/resend-otp',
+  '/auth/refresh',
+  '/auth/logout',
+  '/auth/forgot-password',
+  '/auth/reset-password',
+];
+
+function shouldSkipRefresh(url = '') {
+  return SKIP_REFRESH_PATHS.some((path) => url.includes(path));
+}
+
+api.interceptors.request.use((config) => {
+  if (accessToken && !config.headers.Authorization) {
+    config.headers.Authorization = `Bearer ${accessToken}`;
+  }
+  return config;
+});
+
+export async function refreshAccessToken() {
+  // Single-flight lock ensures concurrent 401 responses share one rotation request.
+  if (!refreshPromise) {
+    const startEpoch = sessionEpoch;
+    refreshPromise = api
+      .post('/auth/refresh')
+      .then((response) => {
+        if (startEpoch !== sessionEpoch) {
+          return null;
+        }
+        const nextToken = response.data?.data?.accessToken || null;
+        setAccessToken(nextToken);
+        return response.data?.data || null;
+      })
+      .finally(() => {
+        refreshPromise = null;
+      });
+  }
+
+  return refreshPromise;
+}
+
+api.interceptors.response.use(
+  (response) => response,
+  async (error) => {
+    const originalRequest = error.config;
+    const status = error.response?.status;
+
+    if (
+      status === 401 &&
+      originalRequest &&
+      !originalRequest._retry &&
+      !shouldSkipRefresh(originalRequest.url)
+    ) {
+      originalRequest._retry = true;
+
+      try {
+        const sessionData = await refreshAccessToken();
+        if (sessionData?.accessToken) {
+          originalRequest.headers.Authorization = `Bearer ${sessionData.accessToken}`;
+          return api(originalRequest);
+        }
+      } catch {
+        setAccessToken(null);
+        if (typeof authClearedHandler === 'function') {
+          authClearedHandler();
+        }
+      }
+    }
+
+    return Promise.reject(error);
+  }
+);
+
+export function getApiErrorMessage(error, fallback = 'Something went wrong. Please try again.') {
+  return error?.response?.data?.message || fallback;
+}
 
 export async function checkApiHealth(signal) {
   const startedAt = performance.now();
@@ -22,3 +130,42 @@ export async function checkApiHealth(signal) {
   };
 }
 
+export async function registerUser(payload) {
+  const response = await api.post('/auth/register', payload);
+  return response.data;
+}
+
+export async function verifyEmailOtp(payload) {
+  const response = await api.post('/auth/verify-email', payload);
+  return response.data;
+}
+
+export async function resendVerificationOtp(payload) {
+  const response = await api.post('/auth/resend-otp', payload);
+  return response.data;
+}
+
+export async function loginUser(payload) {
+  const response = await api.post('/auth/login', payload);
+  return response.data;
+}
+
+export async function logoutUser() {
+  const response = await api.post('/auth/logout');
+  return response.data;
+}
+
+export async function fetchCurrentUser() {
+  const response = await api.get('/auth/me');
+  return response.data;
+}
+
+export async function requestPasswordReset(payload) {
+  const response = await api.post('/auth/forgot-password', payload);
+  return response.data;
+}
+
+export async function confirmPasswordReset(payload) {
+  const response = await api.post('/auth/reset-password', payload);
+  return response.data;
+}

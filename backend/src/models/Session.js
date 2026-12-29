@@ -7,10 +7,21 @@ const sessionSchema = new mongoose.Schema(
       ref: 'User',
       required: [true, 'User reference is required'],
     },
+    // Shared identifier across rotated tokens from a single login, used to revoke on reuse.
+    familyId: {
+      type: String,
+      required: [true, 'Session family ID is required'],
+      index: true,
+    },
     refreshTokenHash: {
       type: String,
       required: [true, 'Refresh token hash is required'],
       unique: true,
+      select: false,
+    },
+    replacedByHash: {
+      type: String,
+      default: null,
       select: false,
     },
     expiresAt: {
@@ -20,6 +31,10 @@ const sessionSchema = new mongoose.Schema(
     revokedAt: {
       type: Date,
       default: null,
+    },
+    revokeReason: {
+      type: String,
+      default: '',
     },
   },
   {

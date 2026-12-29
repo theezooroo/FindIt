@@ -1,21 +1,54 @@
 import { useState } from 'react';
-import { Eye, EyeOff, Info, Lock, Mail, MapPin } from 'lucide-react';
-import { Link, useLocation } from 'react-router-dom';
+import {
+  AlertCircle,
+  CheckCircle2,
+  Eye,
+  EyeOff,
+  Info,
+  Loader2,
+  Lock,
+  Mail,
+  MapPin,
+} from 'lucide-react';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext.jsx';
+import { getApiErrorMessage } from '../services/api.js';
 
 export default function LoginPage() {
   const location = useLocation();
-  const redirectedFromApp = Boolean(location.state?.authRequired);
+  const navigate = useNavigate();
+  const { login, isAuthenticated, isInitializing } = useAuth();
 
-  const [email, setEmail] = useState('');
+  const state = location.state || {};
+  const [email, setEmail] = useState(state.email || '');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [statusMessage, setStatusMessage] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [errorMessage, setErrorMessage] = useState('');
 
-  const handleSubmit = (event) => {
+  if (!isInitializing && isAuthenticated) {
+    return <Navigate to="/app" replace />;
+  }
+
+  const handleSubmit = async (event) => {
     event.preventDefault();
-    setStatusMessage(
-      'Account sign-in will connect to secure backend authentication (JWT, bcrypt and HTTP-only cookies) in Phase 3.'
-    );
+    setErrorMessage('');
+    setIsSubmitting(true);
+
+    try {
+      await login({ email: email.trim().toLowerCase(), password });
+      const redirectTo =
+        typeof state.from === 'string' && state.from.startsWith('/app')
+          ? state.from
+          : '/app';
+      navigate(redirectTo, { replace: true });
+    } catch (error) {
+      setErrorMessage(
+        getApiErrorMessage(error, 'Unable to sign in. Please check your credentials.')
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -29,31 +62,47 @@ export default function LoginPage() {
             Welcome back
           </h1>
           <p className="mt-1.5 text-sm text-text-secondary">
-            Sign in to access your FindIt campus account.
+            Sign in to access your FindIt account.
           </p>
         </div>
 
-        {redirectedFromApp && (
+        {state.emailVerified && (
+          <div
+            role="status"
+            className="mt-5 flex items-start gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs leading-relaxed text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/50 dark:text-emerald-200"
+          >
+            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
+            <span>Email verified successfully. Sign in with your password to continue.</span>
+          </div>
+        )}
+
+        {state.passwordReset && (
+          <div
+            role="status"
+            className="mt-5 flex items-start gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs leading-relaxed text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/50 dark:text-emerald-200"
+          >
+            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
+            <span>Password reset complete. Sign in with your new password.</span>
+          </div>
+        )}
+
+        {state.authRequired && !state.emailVerified && !state.passwordReset && (
           <div
             role="status"
             className="mt-5 flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-relaxed text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/50 dark:text-amber-200"
           >
             <Info className="mt-0.5 h-4 w-4 shrink-0" />
-            <span>
-              Please sign in to access the FindIt campus application. Authentication will be
-              enabled in Phase 3.
-            </span>
+            <span>Please sign in to access the FindIt application.</span>
           </div>
         )}
 
-        {statusMessage && (
+        {errorMessage && (
           <div
-            role="status"
-            aria-live="polite"
-            className="mt-5 flex items-start gap-2.5 rounded-xl border border-indigo-200 bg-indigo-50 p-3 text-xs leading-relaxed text-indigo-800 dark:border-indigo-900/70 dark:bg-indigo-950/60 dark:text-indigo-200"
+            role="alert"
+            className="mt-5 flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs leading-relaxed text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/50 dark:text-rose-200"
           >
-            <Info className="mt-0.5 h-4 w-4 shrink-0" />
-            <span>{statusMessage}</span>
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+            <span>{errorMessage}</span>
           </div>
         )}
 
@@ -78,19 +127,27 @@ export default function LoginPage() {
                 required
                 value={email}
                 onChange={(event) => setEmail(event.target.value)}
-                placeholder="you@campus.edu"
+                placeholder="you@example.com"
                 className="h-11 w-full rounded-xl border border-border-subtle bg-bg-main pl-10 pr-4 text-sm text-text-primary placeholder:text-text-secondary focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
               />
             </div>
           </div>
 
           <div>
-            <label
-              htmlFor="login-password"
-              className="block text-sm font-medium text-text-primary"
-            >
-              Password
-            </label>
+            <div className="flex items-center justify-between gap-2">
+              <label
+                htmlFor="login-password"
+                className="block text-sm font-medium text-text-primary"
+              >
+                Password
+              </label>
+              <Link
+                to="/forgot-password"
+                className="text-xs font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              >
+                Forgot password?
+              </Link>
+            </div>
             <div className="relative mt-1.5">
               <Lock
                 className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-text-secondary"
@@ -120,9 +177,11 @@ export default function LoginPage() {
 
           <button
             type="submit"
-            className="inline-flex h-11 w-full items-center justify-center rounded-xl bg-primary text-sm font-semibold text-white transition-colors hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-bg-card"
+            disabled={isSubmitting}
+            className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary text-sm font-semibold text-white transition-colors hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-bg-card"
           >
-            Sign In
+            {isSubmitting && <Loader2 className="h-4 w-4 animate-spin" />}
+            {isSubmitting ? 'Signing in...' : 'Sign In'}
           </button>
         </form>
 
